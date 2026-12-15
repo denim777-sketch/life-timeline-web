@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life Timeline — 統合アクティビティタイムライン</title>
+  <link rel="icon" href="favicon.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>Life Timeline</h1>
+        <span id="connectionBadge" class="badge badge-gas" title="接続先ステータス">Google Drive</span>
+      </div>
+
+      <div class="date-controls">
+        <button id="prevDayBtn" class="icon-btn" title="前日">◀</button>
+        <input id="datePicker" type="date" class="date-input" />
+        <button id="nextDayBtn" class="icon-btn" title="翌日">▶</button>
+        <button id="todayBtn" class="btn btn-subtle">今日</button>
+        <button id="refreshBtn" class="icon-btn" title="再読み込み">↻</button>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="segmented" role="tablist">
+          <button id="viewTimelineBtn" class="seg-btn active" role="tab">タイムライン</button>
+          <button id="viewListBtn" class="seg-btn" role="tab">時系列リスト</button>
+        </div>
+        <button id="addCommentBtn" class="btn btn-primary">＋ コメント追加</button>
+        <button id="csvExportBtn" class="btn btn-subtle" title="AI分析用CSVを出力">CSV出力</button>
+        <button id="themeBtn" class="icon-btn" title="ダーク/ライト切替">🌙</button>
+        <button id="settingsBtn" class="icon-btn" title="接続設定">⚙</button>
+      </div>
+    </header>
+
+    <!-- フィルタバー -->
+    <section class="subbar">
+      <div class="lane-filters" id="laneFilters">
+        <button class="filter-chip active" data-source="windows">
+          <span class="chip-dot dot-windows"></span>Windows
+        </button>
+        <button class="filter-chip active" data-source="chrome">
+          <span class="chip-dot dot-chrome"></span>Chrome
+        </button>
+        <button class="filter-chip active" data-source="android">
+          <span class="chip-dot dot-android"></span>Android
+        </button>
+        <button class="filter-chip active" data-source="location">
+          <span class="chip-dot dot-location"></span>移動・場所
+        </button>
+        <button class="filter-chip active" data-source="comments">
+          <span class="chip-dot dot-comment"></span>コメント
+        </button>
+      </div>
+
+      <div class="subbar-right">
+        <select id="minDurationSelect" class="compact-select" title="短い操作の折りたたみ基準">
+          <option value="0">すべて表示</option>
+          <option value="30">30秒未満を折りたたむ</option>
+          <option value="60" selected>1分未満を折りたたむ</option>
+          <option value="180">3分未満を折りたたむ</option>
+        </select>
+        <input id="searchInput" type="search" class="search-input" placeholder="タイトル・URL・コメントを検索..." />
+        <div class="zoom-controls" id="zoomControls">
+          <span class="zoom-label">拡大</span>
+          <button class="icon-btn small" id="zoomOutBtn" title="縮小">−</button>
+          <span id="zoomValue" class="zoom-val">100%</span>
+          <button class="icon-btn small" id="zoomInBtn" title="拡大">＋</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- メインコンテンツ -->
+    <main class="main-layout">
+      <!-- 左：タイムライン / リスト -->
+      <section class="workspace">
+        <!-- タイムラインビュー（ヘッダーをスクロール内に配置して横スクロール完全連動） -->
+        <div id="timelineView" class="timeline-wrapper">
+          <div class="timeline-scroll" id="timelineScroll">
+            <div class="timeline-inner" id="timelineInner">
+              <div class="timeline-header" id="timelineHeader">
+                <div class="time-col-head">時刻</div>
+                <div class="lane-head" data-lane="windows"><span class="chip-dot dot-windows"></span>Windows</div>
+                <div class="lane-head" data-lane="chrome"><span class="chip-dot dot-chrome"></span>Chrome</div>
+                <div class="lane-head" data-lane="android"><span class="chip-dot dot-android"></span>Android</div>
+                <div class="lane-head" data-lane="location"><span class="chip-dot dot-location"></span>移動・場所</div>
+                <div class="lane-head" data-lane="comments"><span class="chip-dot dot-comment"></span>コメント</div>
+              </div>
+
+              <div class="timeline-canvas" id="timelineCanvas">
+                <div class="time-axis" id="timeAxis"></div>
+                <div class="lane-col" data-lane="windows" id="lane-windows"></div>
+                <div class="lane-col" data-lane="chrome" id="lane-chrome"></div>
+                <div class="lane-col" data-lane="android" id="lane-android"></div>
+                <div class="lane-col" data-lane="location" id="lane-location"></div>
+                <div class="lane-col" data-lane="comments" id="lane-comments"></div>
+                <div class="now-line hidden" id="nowLine"><span class="now-label" id="nowLabel"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 時系列リストビュー -->
+        <div id="listView" class="list-wrapper hidden">
+          <div id="feedList" class="feed-list"></div>
+        </div>
+      </section>
+
+      <!-- 右：詳細 & コメントパネル -->
+      <aside class="detail-panel" id="detailPanel">
+        <div class="detail-empty" id="detailEmpty">
+          <div class="empty-icon">🕒</div>
+          <h3>詳細・コメント</h3>
+          <p>タイムライン上のブロックをクリックすると詳細表示やコメント追記ができます。</p>
+          <p class="hint">💡 タイムラインの空白時間をクリックすると、その時刻にすぐコメントを追加できます。</p>
+          <div class="quick-comments-box">
+            <h4>この日のコメント (<span id="sideCommentCount">0</span>)</h4>
+            <div id="sideCommentList" class="side-comment-list"></div>
+          </div>
+        </div>
+
+        <div class="detail-content hidden" id="detailContent">
+          <div class="detail-header">
+            <span id="detailSourceBadge" class="source-pill">Windows</span>
+            <button id="closeDetailBtn" class="icon-btn small" title="閉じる">✕</button>
+          </div>
+          <h2 id="detailTitle" class="detail-title"></h2>
+          <p id="detailSubtitle" class="detail-subtitle"></p>
+          <a id="detailUrl" class="detail-url hidden" target="_blank" rel="noopener noreferrer"></a>
+
+          <div class="detail-meta-grid">
+            <div class="meta-item">
+              <span class="meta-label">開始</span>
+              <span id="detailStart" class="meta-val"></span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">終了</span>
+              <span id="detailEnd" class="meta-val"></span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">時間</span>
+              <span id="detailDuration" class="meta-val"></span>
+            </div>
+          </div>
+
+          <div id="detailExtraMeta" class="detail-extra hidden"></div>
+
+          <!-- 折りたたみグループ明細 -->
+          <div id="groupItemsSection" class="group-items-section hidden">
+            <h4>折りたたまれた操作 (<span id="groupItemsCount">0</span>件)</h4>
+            <div id="groupItemsList" class="group-items-list"></div>
+          </div>
+
+          <div class="detail-actions">
+            <button id="deleteItemBtn" class="btn btn-danger-outline btn-small">この項目を削除</button>
+          </div>
+
+          <!-- 紐づくコメント -->
+          <div id="linkedCommentsSection" class="linked-comments">
+            <h4>紐づくコメント</h4>
+            <div id="linkedCommentList"></div>
+            <form id="inlineCommentForm" class="inline-comment-form">
+              <textarea id="inlineCommentText" rows="3" placeholder="この時間帯にやっていたこと・気づきをメモ..."></textarea>
+              <input id="inlineCommentTags" type="text" placeholder="タグ（カンマ区切り 例: 仕事, 調査）" />
+              <button type="submit" id="inlineCommentSubmitBtn" class="btn btn-primary btn-full">コメントを保存</button>
+            </form>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- コメント追加・編集モーダル -->
+  <div id="commentModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="commentModal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="commentModalTitle">コメントを追加</h3>
+        <button class="icon-btn small" data-close="commentModal">✕</button>
+      </div>
+      <form id="commentForm" class="modal-body">
+        <input type="hidden" id="editCommentId" />
+        <div class="form-row">
+          <div class="form-group">
+            <label for="commentTime">開始時刻</label>
+            <input id="commentTime" type="time" required />
+          </div>
+          <div class="form-group">
+            <label for="commentEndTime">終了時刻（任意）</label>
+            <input id="commentEndTime" type="time" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="commentText">コメント・行動メモ</label>
+          <textarea id="commentText" rows="4" required placeholder="例: コーヒーを淹れて記事執筆に集中した"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="commentTags">タグ（カンマ区切り・任意）</label>
+          <input id="commentTags" type="text" placeholder="例: 開発, 読書, 休憩" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-subtle" data-close="commentModal">キャンセル</button>
+          <button type="submit" id="commentSubmitBtn" class="btn btn-primary">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CSV出力モーダル -->
+  <div id="csvModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="csvModal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>AI分析用 CSV 出力</h3>
+        <button class="icon-btn small" data-close="csvModal">✕</button>
+      </div>
+      <form id="csvForm" class="modal-body">
+        <div class="form-group">
+          <label for="csvRangePreset">出力期間</label>
+          <select id="csvRangePreset">
+            <option value="today">表示中の1日のみ</option>
+            <option value="7days" selected>過去7日間</option>
+            <option value="30days">過去30日間</option>
+            <option value="all">全期間</option>
+            <option value="custom">日付を指定</option>
+          </select>
+        </div>
+        <div class="form-row hidden" id="csvCustomRow">
+          <div class="form-group">
+            <label for="csvFromDate">開始日</label>
+            <input id="csvFromDate" type="date" />
+          </div>
+          <div class="form-group">
+            <label for="csvToDate">終了日</label>
+            <input id="csvToDate" type="date" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input id="csvSaveDrive" type="checkbox" checked style="width:auto;" />
+            <span>Google Drive（<code>LifeTimeline/exports/</code>）にも保存する</span>
+          </label>
+          <small class="form-hint">A列: 開始日時 / B列: 終了日時 / C列: 種別 / D列: 内容（UTF-8）</small>
+        </div>
+        <div id="csvStatusMsg" class="test-result hidden"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-subtle" data-close="csvModal">閉じる</button>
+          <button type="submit" id="csvRunBtn" class="btn btn-primary">CSVをダウンロード</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 接続設定モーダル -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="settingsModal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>接続設定（Google Drive / ローカル）</h3>
+        <button class="icon-btn small" data-close="settingsModal">✕</button>
+      </div>
+      <form id="settingsForm" class="modal-body" novalidate>
+        <div class="form-group">
+          <label for="apiMode">接続モード</label>
+          <select id="apiMode">
+            <option value="gas">Google Drive (Apps Script ウェブアプリ)</option>
+            <option value="local">ローカルサーバー (http://127.0.0.1:8765/api)</option>
+          </select>
+        </div>
+        <div class="form-group" id="gasUrlGroup">
+          <label for="apiEndpoint">API URL（GAS ウェブアプリ URL またはローカル URL）</label>
+          <input id="apiEndpoint" type="text" placeholder="https://script.google.com/macros/s/XXXX/exec" />
+        </div>
+        <div class="form-group">
+          <label for="apiToken">API トークン</label>
+          <input id="apiToken" type="password" placeholder="Code.gs で設定した秘密トークン" />
+          <small class="form-hint">ローカルサーバーの初期トークンは <code>local-dev-token</code> です。</small>
+        </div>
+        <div id="testResult" class="test-result hidden"></div>
+        <div class="modal-footer">
+          <button type="button" id="testConnectionBtn" class="btn btn-subtle">接続テスト</button>
+          <button type="submit" class="btn btn-primary">設定を保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ホバーツールチップ -->
+  <div id="hoverTooltip" class="hover-tooltip hidden"></div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
