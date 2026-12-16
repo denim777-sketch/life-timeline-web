@@ -650,8 +650,8 @@
     if (cLane && state.activeLanes.has('comments')) {
       const cItems = state.comments.map((c) => {
         const s = parseMinutesOfDay(c.timestamp, state.date);
-        const e = c.end ? parseMinutesOfDay(c.end, state.date) : s + 20;
-        return { raw: c, startMin: s, endMin: Math.max(s + 15, e) };
+        const e = c.end ? parseMinutesOfDay(c.end, state.date) : s + 10;
+        return { raw: c, startMin: s, endMin: Math.max(s + 10, e) };
       });
       const placed = layoutIntervals(cItems, { splitOnRealOverlapOnly: false });
       for (const p of placed) {
@@ -923,22 +923,36 @@
   }
 
   // ---------- Comment CRUD ----------
+  function addMinutesHHMM(hhmm, deltaMin) {
+    const m = String(hhmm || '').match(/^(\d{2}):(\d{2})/);
+    if (!m) return '';
+    const total = Math.min(1439, parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + deltaMin);
+    return minutesToHHMM(total);
+  }
+
+  let endTimeTouched = false;
+
   function openCommentModal({ comment = null, defaultStartHHMM = null } = {}) {
+    endTimeTouched = false;
     if (comment) {
       el.commentModalTitle.textContent = 'コメントを編集';
       el.editCommentId.value = comment.id;
       el.commentTime.value = formatTimeHHMM(comment.timestamp);
-      el.commentEndTime.value = comment.end ? formatTimeHHMM(comment.end) : '';
+      el.commentEndTime.value = comment.end
+        ? formatTimeHHMM(comment.end)
+        : addMinutesHHMM(el.commentTime.value, 10);
       el.commentText.value = comment.text;
       el.commentTags.value = (comment.tags || []).join(', ');
+      endTimeTouched = true;
     } else {
       el.commentModalTitle.textContent = 'コメントを追加';
       el.editCommentId.value = '';
       const now = new Date();
-      el.commentTime.value =
+      const startVal =
         defaultStartHHMM ||
         `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      el.commentEndTime.value = '';
+      el.commentTime.value = startVal;
+      el.commentEndTime.value = addMinutesHHMM(startVal, 10);
       el.commentText.value = '';
       el.commentTags.value = '';
     }
@@ -964,7 +978,8 @@
     if (!text) return;
 
     const timestamp = makeLocalIso(state.date, el.commentTime.value);
-    const end = el.commentEndTime.value ? makeLocalIso(state.date, el.commentEndTime.value) : null;
+    const endVal = el.commentEndTime.value || addMinutesHHMM(el.commentTime.value, 10);
+    const end = endVal ? makeLocalIso(state.date, endVal) : null;
     const tags = parseTags(el.commentTags.value);
     const submitBtn = el.commentSubmitBtn;
     const origLabel = submitBtn ? submitBtn.textContent : '保存する';
@@ -1269,6 +1284,14 @@
     }
     if (el.csvForm) el.csvForm.addEventListener('submit', runCsvExport);
     el.commentForm.addEventListener('submit', saveCommentFromModal);
+    el.commentTime.addEventListener('change', () => {
+      if (!endTimeTouched && el.commentTime.value) {
+        el.commentEndTime.value = addMinutesHHMM(el.commentTime.value, 10);
+      }
+    });
+    el.commentEndTime.addEventListener('change', () => {
+      endTimeTouched = true;
+    });
     el.inlineCommentForm.addEventListener('submit', saveInlineComment);
     el.deleteItemBtn.addEventListener('click', deleteSelectedItem);
     el.closeDetailBtn.addEventListener('click', clearSelection);
