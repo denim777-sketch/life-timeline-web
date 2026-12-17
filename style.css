@@ -17,6 +17,8 @@
   --c-android-bg: rgba(124, 58, 237, 0.13);
   --c-location: #ea580c;
   --c-location-bg: rgba(234, 88, 12, 0.14);
+  --c-wellness: #0d9488;
+  --c-wellness-bg: rgba(13, 148, 136, 0.14);
   --c-comment: #db2777;
   --c-comment-bg: rgba(219, 39, 119, 0.14);
 
@@ -38,6 +40,7 @@ body.dark {
   --c-chrome-bg: rgba(16, 185, 129, 0.22);
   --c-android-bg: rgba(139, 92, 246, 0.24);
   --c-location-bg: rgba(249, 115, 22, 0.24);
+  --c-wellness-bg: rgba(20, 184, 166, 0.24);
   --c-comment-bg: rgba(236, 72, 153, 0.24);
 
   --shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
@@ -275,6 +278,7 @@ html, body {
 .dot-chrome { background: var(--c-chrome); }
 .dot-android { background: var(--c-android); }
 .dot-location { background: var(--c-location); }
+.dot-wellness { background: var(--c-wellness); }
 .dot-comment { background: var(--c-comment); }
 
 .chip-time {
@@ -508,6 +512,11 @@ html, body {
   border-left-color: var(--c-location);
 }
 
+.event-block.src-wellness {
+  background: var(--c-wellness-bg);
+  border-left-color: var(--c-wellness);
+}
+
 .event-block.src-comments {
   background: var(--c-comment-bg);
   border-left-color: var(--c-comment);
@@ -689,6 +698,7 @@ html, body {
 .feed-item.src-chrome { border-left-color: var(--c-chrome); }
 .feed-item.src-android { border-left-color: var(--c-android); }
 .feed-item.src-location { border-left-color: var(--c-location); }
+.feed-item.src-wellness { border-left-color: var(--c-wellness); }
 .feed-item.src-comments { border-left-color: var(--c-comment); }
 
 .feed-time {

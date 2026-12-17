@@ -6,6 +6,7 @@
     { key: 'chrome', label: 'Chrome', color: '#059669' },
     { key: 'android', label: 'Android', color: '#7c3aed' },
     { key: 'location', label: '移動・場所', color: '#ea580c' },
+    { key: 'wellness', label: 'ウェルネス', color: '#0d9488' },
     { key: 'comments', label: 'コメント', color: '#db2777' },
   ];
 
@@ -52,6 +53,7 @@
       dark: false,
       minDurationSec: 60,
       zoomIdx: 1,
+      hiddenLanes: [],
     };
     let merged = defaults;
     try {
@@ -568,13 +570,13 @@
 
     // Render event lanes
     const minSec = Number(state.settings.minDurationSec ?? 60);
-    ['windows', 'chrome', 'android', 'location'].forEach((src) => {
+    ['windows', 'chrome', 'android', 'location', 'wellness'].forEach((src) => {
       const lane = $(`lane-${src}`);
       if (!lane || !state.activeLanes.has(src)) return;
 
       const rawSrcEvents = state.events.filter((ev) => ev.source === src);
-      // 移動・場所レーンは折りたたまずそのまま表示
-      const laneMinSec = src === 'location' ? 0 : minSec;
+      // 移動・場所とウェルネスレーンは折りたたまずそのまま表示
+      const laneMinSec = src === 'location' || src === 'wellness' ? 0 : minSec;
       const items = buildLaneItems(rawSrcEvents, laneMinSec, state.date);
       const placed = layoutIntervals(items, { splitOnRealOverlapOnly: true });
 
@@ -892,9 +894,13 @@
       el.detailDuration.textContent = formatDuration(data.start, data.end);
 
       if (data.meta && Object.keys(data.meta).length > 0) {
-        el.detailExtraMeta.textContent = Object.entries(data.meta)
-          .map(([k, v]) => `${k}: ${v}`)
-          .join('\n');
+        if (data.meta.docText) {
+          el.detailExtraMeta.textContent = String(data.meta.docText);
+        } else {
+          el.detailExtraMeta.textContent = Object.entries(data.meta)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join('\n');
+        }
         el.detailExtraMeta.classList.remove('hidden');
       } else {
         el.detailExtraMeta.classList.add('hidden');
@@ -1231,6 +1237,8 @@
         state.activeLanes.add(src);
         chip.classList.add('active');
       }
+      const hiddenLanes = SOURCES.map((s) => s.key).filter((k) => !state.activeLanes.has(k));
+      saveSettings({ hiddenLanes });
       render();
     });
 
@@ -1373,6 +1381,17 @@
     if (typeof state.settings.zoomIdx === 'number') {
       state.zoomIdx = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, state.settings.zoomIdx));
     }
+    if (Array.isArray(state.settings.hiddenLanes) && state.settings.hiddenLanes.length > 0) {
+      const hiddenSet = new Set(state.settings.hiddenLanes);
+      const nextActive = new Set(SOURCES.map((s) => s.key).filter((k) => !hiddenSet.has(k)));
+      if (nextActive.size > 0) {
+        state.activeLanes = nextActive;
+      }
+    }
+    el.laneFilters.querySelectorAll('.filter-chip').forEach((chip) => {
+      const src = chip.dataset.source;
+      chip.classList.toggle('active', state.activeLanes.has(src));
+    });
     if (state.settings.dark) {
       document.body.classList.add('dark');
       el.themeBtn.textContent = '☀️';
