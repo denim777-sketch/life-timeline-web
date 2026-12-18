@@ -1400,6 +1400,7 @@
       el.minDurationSelect.value = String(state.settings.minDurationSec ?? 60);
     }
     bindEvents();
+    render();
     loadDay().then(() => {
       const nowHour = Math.max(0, new Date().getHours() - 2);
       scrollToHour(nowHour);

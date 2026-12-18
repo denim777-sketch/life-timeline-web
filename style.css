@@ -383,7 +383,7 @@ html, body {
   top: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: 58px repeat(5, minmax(140px, 1fr));
+  grid-template-columns: 58px repeat(6, minmax(140px, 1fr));
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   font-size: 12px;
@@ -413,7 +413,7 @@ html, body {
 
 .timeline-canvas {
   display: grid;
-  grid-template-columns: 58px repeat(5, minmax(140px, 1fr));
+  grid-template-columns: 58px repeat(6, minmax(140px, 1fr));
   position: relative;
   width: 100%;
 }
