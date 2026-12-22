@@ -199,6 +199,17 @@ html, body {
   line-height: 1;
 }
 
+.icon-btn.is-loading {
+  display: inline-block;
+  animation: lt-spin 0.8s linear infinite;
+  opacity: 0.75;
+}
+
+@keyframes lt-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .icon-btn.small {
   padding: 4px 7px;
   font-size: 12px;
@@ -737,9 +748,19 @@ html, body {
   padding: 16px;
 }
 
+.detail-panel.panel-hidden {
+  display: none !important;
+}
+
+.detail-empty-top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
 .detail-empty {
   text-align: center;
-  padding-top: 18px;
+  padding-top: 4px;
   color: var(--text-muted);
 }
 

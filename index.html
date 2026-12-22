@@ -32,6 +32,7 @@
         </div>
         <button id="addCommentBtn" class="btn btn-primary">＋ コメント追加</button>
         <button id="csvExportBtn" class="btn btn-subtle" title="AI分析用CSVを出力">CSV出力</button>
+        <button id="toggleDetailBtn" class="btn btn-subtle" title="詳細・コメントパネルの表示/非表示">詳細を隠す</button>
         <button id="themeBtn" class="icon-btn" title="ダーク/ライト切替">🌙</button>
         <button id="settingsBtn" class="icon-btn" title="接続設定">⚙</button>
       </div>
@@ -118,6 +119,9 @@
       <!-- 右：詳細 & コメントパネル -->
       <aside class="detail-panel" id="detailPanel">
         <div class="detail-empty" id="detailEmpty">
+          <div class="detail-empty-top">
+            <button id="hideDetailPanelBtn" class="btn btn-subtle btn-small" title="詳細・コメントパネルを非表示にする">非表示 ▶</button>
+          </div>
           <div class="empty-icon">🕒</div>
           <h3>詳細・コメント</h3>
           <p>タイムライン上のブロックをクリックすると詳細表示やコメント追記ができます。</p>

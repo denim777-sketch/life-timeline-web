@@ -210,6 +210,7 @@
     viewListBtn: $('viewListBtn'),
     addCommentBtn: $('addCommentBtn'),
     csvExportBtn: $('csvExportBtn'),
+    toggleDetailBtn: $('toggleDetailBtn'),
     themeBtn: $('themeBtn'),
     settingsBtn: $('settingsBtn'),
     laneFilters: $('laneFilters'),
@@ -228,6 +229,8 @@
     nowLabel: $('nowLabel'),
     listView: $('listView'),
     feedList: $('feedList'),
+    detailPanel: $('detailPanel'),
+    hideDetailPanelBtn: $('hideDetailPanelBtn'),
     detailEmpty: $('detailEmpty'),
     detailContent: $('detailContent'),
     closeDetailBtn: $('closeDetailBtn'),
@@ -324,22 +327,92 @@
     toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 2800);
   }
 
-  // ---------- Data Loading ----------
-  async function loadDay() {
-    el.datePicker.value = state.date;
+  // ---------- Data Loading (キャッシュ即表示 ＋ 更新完了の瞬間に差し替え) ----------
+  const DAY_CACHE_PREFIX = 'lt_day_cache_v1_';
+  let loadSeq = 0;
+
+  function readDayCache(dateStr) {
+    try {
+      const raw = localStorage.getItem(DAY_CACHE_PREFIX + dateStr);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.events) && Array.isArray(parsed.comments)) {
+        return parsed;
+      }
+    } catch (_e) {}
+    return null;
+  }
+
+  function writeDayCache(dateStr, events, comments) {
+    try {
+      localStorage.setItem(
+        DAY_CACHE_PREFIX + dateStr,
+        JSON.stringify({ events, comments, savedAt: Date.now() })
+      );
+      // 古いキャッシュが増えすぎないよう直近5日分だけ残す
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(DAY_CACHE_PREFIX)) keys.push(k);
+      }
+      if (keys.length > 5) {
+        keys.sort().slice(0, keys.length - 5).forEach((k) => {
+          try { localStorage.removeItem(k); } catch (_e) {}
+        });
+      }
+    } catch (_e) {}
+  }
+
+  async function loadDay({ showToastOnSuccess = false } = {}) {
+    const reqDate = state.date;
+    const mySeq = ++loadSeq;
+    el.datePicker.value = reqDate;
     updateConnectionBadge();
 
+    // キャッシュがあり、かつ画面がまだ空（初回ロード）または別日付への切替直後ならキャッシュを即描画
+    const cached = readDayCache(reqDate);
+    if (cached && state.loadedDate !== reqDate) {
+      state.events = cached.events;
+      state.comments = cached.comments;
+      state.loadedDate = reqDate;
+      render();
+    }
+
+    if (el.refreshBtn) el.refreshBtn.classList.add('is-loading');
     try {
-      const res = await apiCall({ action: 'day', date: state.date });
+      const res = await apiCall({ action: 'day', date: reqDate });
+      if (mySeq !== loadSeq) return; // より新しいリクエストを優先
       if (!res.ok) throw new Error(res.error || 'データ取得に失敗しました');
-      state.events = Array.isArray(res.data?.events) ? res.data.events : [];
-      state.comments = Array.isArray(res.data?.comments) ? res.data.comments : [];
+
+      const nextEvents = Array.isArray(res.data?.events) ? res.data.events : [];
+      const nextComments = Array.isArray(res.data?.comments) ? res.data.comments : [];
+      writeDayCache(reqDate, nextEvents, nextComments);
+
+      // 現在のスクロール位置を保持したまま、最新データが揃った瞬間に一括差し替え
+      const prevScrollTop = el.timelineScroll ? el.timelineScroll.scrollTop : 0;
+      const prevScrollLeft = el.timelineScroll ? el.timelineScroll.scrollLeft : 0;
+      const wasSameDate = state.loadedDate === reqDate;
+
+      state.events = nextEvents;
+      state.comments = nextComments;
+      state.loadedDate = reqDate;
       render();
+
+      if (wasSameDate && el.timelineScroll) {
+        el.timelineScroll.scrollTop = prevScrollTop;
+        el.timelineScroll.scrollLeft = prevScrollLeft;
+      }
+      if (showToastOnSuccess) {
+        showToast('最新データに更新しました');
+      }
     } catch (err) {
+      if (mySeq !== loadSeq) return;
+      // 読み込みエラー時も既存のタイムライン項目は消さずにそのまま残す
       showToast(`読み込みエラー: ${err.message}`);
-      state.events = [];
-      state.comments = [];
-      render();
+    } finally {
+      if (mySeq === loadSeq && el.refreshBtn) {
+        el.refreshBtn.classList.remove('is-loading');
+      }
     }
   }
 
@@ -807,18 +880,40 @@
   }
 
   // ---------- Detail Panel ----------
+  function applyDetailPanelVisibility(hidden, persist = false) {
+    if (el.detailPanel) {
+      el.detailPanel.classList.toggle('panel-hidden', hidden);
+    }
+    if (el.toggleDetailBtn) {
+      el.toggleDetailBtn.textContent = hidden ? '詳細を表示' : '詳細を隠す';
+    }
+    if (persist) {
+      saveSettings({ hideDetailPanel: hidden });
+    }
+  }
+
   function selectItem(type, data) {
     state.selectedItem = { type, data };
-    const panel = $('detailPanel');
-    if (panel) panel.classList.add('mobile-open');
+    if (el.detailPanel) {
+      el.detailPanel.classList.remove('panel-hidden');
+      el.detailPanel.classList.add('mobile-open');
+    }
+    if (el.toggleDetailBtn) {
+      el.toggleDetailBtn.textContent = '詳細を隠す';
+    }
     renderDetailPanel();
     if (state.view === 'timeline') renderTimeline();
   }
 
   function clearSelection() {
     state.selectedItem = null;
-    const panel = $('detailPanel');
-    if (panel) panel.classList.remove('mobile-open');
+    if (el.detailPanel) {
+      el.detailPanel.classList.remove('mobile-open');
+      if (state.settings.hideDetailPanel) {
+        el.detailPanel.classList.add('panel-hidden');
+        if (el.toggleDetailBtn) el.toggleDetailBtn.textContent = '詳細を表示';
+      }
+    }
     el.detailEmpty.classList.remove('hidden');
     el.detailContent.classList.add('hidden');
     if (state.view === 'timeline') renderTimeline();
@@ -1207,9 +1302,20 @@
       }
     });
     el.refreshBtn.addEventListener('click', () => {
-      loadDay();
-      showToast('最新データを読み込みました');
+      loadDay({ showToastOnSuccess: true });
     });
+
+    if (el.toggleDetailBtn) {
+      el.toggleDetailBtn.addEventListener('click', () => {
+        const currentlyHidden = el.detailPanel?.classList.contains('panel-hidden');
+        applyDetailPanelVisibility(!currentlyHidden, true);
+      });
+    }
+    if (el.hideDetailPanelBtn) {
+      el.hideDetailPanelBtn.addEventListener('click', () => {
+        applyDetailPanelVisibility(true, true);
+      });
+    }
 
     el.viewTimelineBtn.addEventListener('click', () => {
       state.view = 'timeline';
@@ -1399,12 +1505,21 @@
     if (el.minDurationSelect) {
       el.minDurationSelect.value = String(state.settings.minDurationSec ?? 60);
     }
+    applyDetailPanelVisibility(Boolean(state.settings.hideDetailPanel), false);
+    window.__ltRefresh = () => loadDay({ showToastOnSuccess: true });
+
     bindEvents();
+    const initialCached = readDayCache(state.date);
+    if (initialCached) {
+      state.events = initialCached.events;
+      state.comments = initialCached.comments;
+      state.loadedDate = state.date;
+    }
     render();
-    loadDay().then(() => {
-      const nowHour = Math.max(0, new Date().getHours() - 2);
-      scrollToHour(nowHour);
-    });
+    const nowHour = Math.max(0, new Date().getHours() - 2);
+    scrollToHour(nowHour);
+
+    loadDay();
     setInterval(updateNowLine, 30000);
   }
 
